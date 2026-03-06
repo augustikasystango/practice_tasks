@@ -5,6 +5,11 @@ export const api = axios.create({
     
   });
 api.interceptors.request.use(function (config) {
+    const token = typeof window !== "undefined"
+    ? localStorage.getItem("token")
+    : null;
+
+  console.log("interceptor token:", token);
  
     if(config.headers){
         const token = localStorage.getItem('token');

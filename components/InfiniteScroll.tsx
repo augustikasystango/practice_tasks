@@ -2,43 +2,121 @@
 
 import { getUsers } from "@/api/getUsers"
 import { User } from "@/types/types"
-import { useQuery } from "@tanstack/react-query"
-import { useState } from "react"
-
+import { useInfiniteQuery } from "@tanstack/react-query"
+import { useCallback, useRef, useState } from "react"
 
 const InfiniteScroll = () => {
 
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
 
-  const {data,isPending , error}= useQuery({
-    queryKey:['users'],
+  const {
+    data,
+    isPending,
+    fetchNextPage,
+    isFetchingNextPage,
+    hasNextPage,
+    error
+  } = useInfiniteQuery({
+    queryKey: ['users'],
     queryFn: getUsers,
-    enabled: true,
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasNext
+        ? lastPage.currentPage + 1
+        : undefined,
     refetchOnWindowFocus: false,
-  })
-  if(isPending) return <p>Loading...</p>
-  if(error) return <p>Error fetching users</p>
-  console.log(data, "data in infinite scroll")
+  });
+
+  const users = data?.pages.flatMap(page => page.data) ?? [];
+
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const lastUserRef = useCallback((node: HTMLDivElement | null) => {
+    if (isFetchingNextPage) return;
+
+    if (observerRef.current) {
+      observerRef.current.disconnect();
+    }
+
+    observerRef.current = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasNextPage) {
+          fetchNextPage();
+        }
+      },
+      {
+        root: containerRef.current,
+        rootMargin: "100px",
+      }
+    );
+
+    if (node) {
+      observerRef.current.observe(node);
+    }
+  }, [isFetchingNextPage, hasNextPage, fetchNextPage]);
+
+  if (isPending) return <p>Loading...</p>;
+  if (error) return <p>Error fetching users</p>;
 
   return (
-    <>
-     <select
-      id="users"
-      value={selectedUser ?? ""}
-      onChange={(e)=>setSelectedUser(e.target.value)}
-      disabled={isPending}
-      >
-      <option value="">Select a user</option>
-      {data?.map((user: User) => (
-        <option key={user.id} value={user.id}>
-          {user.name}
-        </option>
-      ))}
-     </select>
-  
-    
-    </>
-  )
-}
+    <div style={{ width: 250 }}>
+      
+      <button onClick={() => setOpen(prev => !prev)}>
+        {selectedUser ?? "Select User"}
+      </button>
 
-export default InfiniteScroll
+      {open && (
+        <div
+          ref={containerRef}
+          style={{
+            maxHeight: "200px",
+            overflowY: "auto",
+            border: "1px solid #ccc",
+            marginTop: "4px"
+          }}
+        >
+          {users.map((user: User, index) => {
+
+            if (index === users.length - 1) {
+              return (
+                <div
+                  ref={lastUserRef}
+                  key={user.id}
+                  style={{ padding: "8px", cursor: "pointer" }}
+                  onClick={() => {
+                    setSelectedUser(user.name);
+                    setOpen(false);
+                  }}
+                >
+                  {user.name}
+                </div>
+              );
+            }
+
+            return (
+              <div
+                key={user.id}
+                style={{ padding: "8px", cursor: "pointer" }}
+                onClick={() => {
+                  setSelectedUser(user.name);
+                  setOpen(false);
+                }}
+              >
+                {user.name}
+              </div>
+            );
+          })}
+
+          {isFetchingNextPage && (
+            <div style={{ padding: "8px" }}>Loading more...</div>
+          )}
+
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default InfiniteScroll;

@@ -1,3 +1,4 @@
+'use client'
 import InfiniteScroll from '@/components/InfiniteScroll'
 
 const UserPage = () => {
