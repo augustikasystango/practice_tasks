@@ -33,7 +33,7 @@ const LoginForm = () => {
     mutationFn: loginAdmin,
     onSuccess: (data) => {
       localStorage.setItem("token", data?.access_token);
-      router.push("/users");
+      router.push("/throttle");
       console.log(data);
     },
     onError: (error) => {
